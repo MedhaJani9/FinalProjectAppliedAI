@@ -1,0 +1,8 @@
+{
+  "model": "TF-IDF char + LR (noise-augmented)",
+  "threshold": 0.74,
+  "coverage": 1.0,
+  "auto_accuracy": 1.0,
+  "to_human_known": 0,
+  "unknown_auto_processed": 0.011764705882352941
+}

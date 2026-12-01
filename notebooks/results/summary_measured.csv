@@ -1,0 +1,14 @@
+type,criterion,measured value
+Technical,"A  Macro-F1, clean test (best ML / rule)",1.000 / 1.000
+Technical,"A  Macro-F1, header removed + 20% OCR noise: rule / word / char / embed (clean-trained)",0.332 / 0.877 / 1.000 / 0.770
+Technical,"A  Macro-F1, header removed + 30% noise, char model: clean-trained -> augmented",0.997 -> 1.000
+Technical,B  Recall@5 (BM25 / Dense / Hybrid / Hybrid+Rerank),0.706 / 0.656 / 0.705 / 0.791
+Technical,B  MRR@10 (BM25 / Dense / Hybrid / Hybrid+Rerank),0.533 / 0.498 / 0.563 / 0.640
+Technical,C1 Phi-3 Order-ID accuracy vs regex (gold = file name),1.0000 vs 1.0000
+Operational,A  Auto-processed share at threshold 0.74 (hard condition),1.000 (accuracy 1.0000)
+Risk,A  Unknown-type docs (contracts) wrongly auto-processed,0.012 of 255 held-out contracts (AUROC 1.000)
+Operational,"A  Latency ms/doc (char model, CPU/GPU of this run)",0.462
+Operational,B  Median latency ms/query (Hybrid / Hybrid+Rerank),11.5 / 1067.2
+Risk,C1 LLM output that is not valid JSON,0.0000
+Technical,C1 Phi-3 invoice fields: date / total / all line items exactly correct,1.0000 / 1.0000 / 0.8347
+Risk,C1 Invoices with line-item errors detected by validation rules,"sum check 57, + catalog check 136 of 137 (false alarms: 0)"

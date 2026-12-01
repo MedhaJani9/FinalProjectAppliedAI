@@ -1,0 +1,21 @@
+{
+  "invoices": 830,
+  "gold_items_parsable": 829,
+  "order_date_acc": 1.0,
+  "total_acc": 1.0,
+  "line_items_exact_acc": 0.8347406513872135,
+  "invoices_with_line_item_errors": 137,
+  "error_types": {
+    "values misaligned (ID / quantity / price)": 133,
+    "line item dropped": 4
+  },
+  "sum_check_detected": 57,
+  "sum_check_recall": 0.41605839416058393,
+  "sum_check_false_alarms": 0,
+  "catalog_check_detected": 126,
+  "catalog_check_false_alarms": 0,
+  "both_checks_detected": 136,
+  "both_checks_recall": 0.9927007299270073,
+  "both_checks_false_alarms": 0,
+  "undetected_errors": 1
+}

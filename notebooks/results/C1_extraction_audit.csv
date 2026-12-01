@@ -1,0 +1,5 @@
+label,n,llm_valid_json,llm_order_id_acc,regex_order_id_acc
+Invoices,830,1.0,1.0,1.0
+Purchase Orders,830,1.0,1.0,1.0
+Shipping Orders,809,1.0,1.0,1.0
+ALL,2469,1.0,1.0,1.0
