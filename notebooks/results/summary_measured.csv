@@ -7,8 +7,11 @@ Technical,B  MRR@10 (BM25 / Dense / Hybrid / Hybrid+Rerank),0.533 / 0.498 / 0.56
 Technical,C1 Phi-3 Order-ID accuracy vs regex (gold = file name),1.0000 vs 1.0000
 Operational,A  Auto-processed share at threshold 0.74 (hard condition),1.000 (accuracy 1.0000)
 Risk,A  Unknown-type docs (contracts) wrongly auto-processed,0.012 of 255 held-out contracts (AUROC 1.000)
-Operational,"A  Latency ms/doc (char model, CPU/GPU of this run)",0.462
-Operational,B  Median latency ms/query (Hybrid / Hybrid+Rerank),11.5 / 1067.2
+Operational,"A  Latency ms/doc (char model, CPU/GPU of this run)",0.614
+Operational,B  Median latency ms/query (Hybrid / Hybrid+Rerank),18.0 / 1295.7
 Risk,C1 LLM output that is not valid JSON,0.0000
 Technical,C1 Phi-3 invoice fields: date / total / all line items exactly correct,1.0000 / 1.0000 / 0.8347
 Risk,C1 Invoices with line-item errors detected by validation rules,"sum check 57, + catalog check 136 of 137 (false alarms: 0)"
+Technical,"C2 Field token-F1 (RAG + LLM, 30 contracts x 3 fields)",0.534
+Risk,C2 Evidence quote grounded in retrieved text,0.744
+Operational,C2 Mean tokens / field (cost driver),1891

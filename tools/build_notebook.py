@@ -10,40 +10,42 @@ def code(s): cells.append(nbf.v4.new_code_cell(s.strip()))
 md(r"""
 # Intelligent Document Processing (IDP) for a Distribution Company's Back Office
 ### Applied AI Final Project: Technical Demonstration (Option B)
+**Medha Jani**
 
-This notebook implements and evaluates the **three core components** of the proposed IDP system:
+In this notebook I build and evaluate the **three core parts** of the IDP system described in my report:
 
-| # | Component | What is measured | Needs API key? |
+| # | Component | What I measure | Needs API key? |
 |---|---|---|---|
-| **A** | Document-type **classifier** (+ confidence routing and unknown-type detection) | Macro-F1, robustness to OCR noise, auto-processing coverage, OOD detection, latency | No |
+| **A** | Document-type **classifier** (with confidence routing and unknown-type detection) | Macro-F1, robustness to OCR noise, share of documents auto-processed, unknown-type detection, latency | No |
 | **B** | Clause **retrieval** for contract search / QA (BM25 vs dense vs hybrid vs reranked) | Recall@k, MRR, 95% bootstrap CIs, latency | No |
-| **C1** | **Audit** of LLM-extracted fields (Phi-3 output shipped with the dataset) | JSON validity, field accuracy vs. gold | No |
-| **C2** | *(Optional)* LLM **field extraction** from contracts with retrieved evidence | Field token-F1, groundedness, tokens, latency | Groq key (Colab Secrets) |
+| **C1** | **Audit** of LLM-extracted fields (the Phi-3 output that comes with the dataset) | JSON validity, field accuracy vs. gold | No |
+| **C2** | *(Optional)* LLM **field extraction** from contracts using retrieved evidence | Token-F1, groundedness, tokens, latency | Groq key (Colab Secrets) |
 
 **How to review or re-run this notebook**
 
 | Option | What you get | Time |
 |---|---|---|
-| **Just read it** | All outputs below are saved from a complete run; nothing needs to be executed. | 0 min |
-| **Full run** (`QUICK_RUN = False`) on Colab with a GPU (`Runtime -> Change runtime type -> T4 GPU`, then `Runtime -> Run all`) | Reproduces every number in the report exactly. | about 10-15 min (GPU) |
-| **Quick run** (`QUICK_RUN = True` in the first code cell), any runtime incl. CPU | Same pipeline on a subset (30 contracts, 3 noise levels); numbers differ slightly from the report. | a few minutes |
+| **Just read it** | All outputs below are saved from a complete run, so nothing has to be executed. | 0 min |
+| **Full run** (`QUICK_RUN = False`) on Colab with a GPU (`Runtime -> Change runtime type -> T4 GPU`, then `Runtime -> Run all`) | Reproduces every number in the report. | about 10-15 min (GPU) |
+| **Quick run** (`QUICK_RUN = True` in the first code cell), any runtime including CPU | Same pipeline on a subset (30 contracts, 3 noise levels); numbers differ slightly from the report. | a few minutes |
 
-A full run on a CPU-only runtime also works but is slow (most time is spent in two small neural models: the MiniLM embedder and the cross-encoder reranker).
+A full run on a CPU-only runtime also works, but it is slow: most of the time goes into two small neural models (the MiniLM embedder and the cross-encoder reranker).
 
-**Reproducibility.** All data is downloaded from pinned Hugging Face revisions, all randomness is seeded (`SEED = 42`),
-and every *measured* number in the report comes from Sections A, B and C1, which run without any API key.
-Results and figures are written to `results/`.
+**Reproducibility.** Both datasets are downloaded at fixed Hugging Face revisions and all randomness is seeded (`SEED = 42`).
+Sections A, B and C1 run without any API key. Results and figures are saved to `results/`.
 
 **Datasets**
-* **CompanyDocuments** ([AyoubChLin/CompanyDocuments](https://huggingface.co/datasets/AyoubChLin/CompanyDocuments), Apache-2.0): 2,469 text-extracted business documents (invoices, purchase orders, shipping orders) generated from the Northwind trading-company database, plus Phi-3-mini JSON extractions.
-* **CUAD v1** ([theatticusproject/cuad](https://huggingface.co/datasets/theatticusproject/cuad), CC BY 4.0; Hendrycks et al., 2021): 510 real commercial contracts with 13,000+ expert-annotated clause spans across 41 categories.
+* **CompanyDocuments** ([AyoubChLin/CompanyDocuments](https://huggingface.co/datasets/AyoubChLin/CompanyDocuments), Apache-2.0): 2,469 text-extracted business documents (invoices, purchase orders, shipping orders) generated from the Northwind trading-company database, plus JSON extractions made by Phi-3-mini.
+* **CUAD v1** ([theatticusproject/cuad](https://huggingface.co/datasets/theatticusproject/cuad), CC BY 4.0): 510 real commercial contracts with more than 13,000 clause passages marked by lawyers in 41 categories.
 
-**How to use the optional Groq key (Section C2 only).** In Colab, open the key icon (Secrets) in the left sidebar,
-add a secret named `GROQ_API_KEY` and enable *Notebook access*. Never paste the key into a cell. If no key is found, C2 is skipped.
+**Optional Groq key (Section C2 only).** In Colab, click the key icon (Secrets) in the left sidebar,
+add a secret called `GROQ_API_KEY` and turn on *Notebook access*. Please don't paste a key into a cell. If no key is found, C2 is simply skipped.
 """)
 
 # --------------------------------------------------------------------------- setup
-md("## 0. Setup")
+md(r"""
+## 0. Setup
+""")
 code(r"""
 # ---- Run mode -------------------------------------------------------------------------------------------
 # False = full evaluation that reproduces the report (recommended on a GPU runtime, ~10-15 min).
@@ -91,7 +93,8 @@ if os.name == "nt":
     ctypes.windll.kernel32.SetProcessInformation(ctypes.windll.kernel32.GetCurrentProcess(), 4, ctypes.byref(_s), ctypes.sizeof(_s))
 RESULTS = "results"; os.makedirs(RESULTS, exist_ok=True)
 pd.set_option("display.max_colwidth", 120)
-plt.rcParams.update({"figure.dpi": 110, "axes.grid": True, "grid.alpha": 0.3})
+plt.rcParams.update({"figure.dpi": 110, "axes.grid": True, "grid.alpha": 0.3,
+                     "font.family": "sans-serif", "font.sans-serif": ["Arial", "Liberation Sans", "DejaVu Sans"]})
 
 # Pinned dataset revisions -> identical data on every run.
 COMPANYDOCS_REV = "25162d0693d709d7ebb43b83be38b6451e2f8ce5"
@@ -111,7 +114,7 @@ def save_json(obj, name):
 
 # --------------------------------------------------------------------------- data
 md(r"""
-## 1. Data loading and exploration
+## 1. Loading and exploring the data
 """)
 code(r"""
 ops = load_dataset("AyoubChLin/CompanyDocuments", split="train", revision=COMPANYDOCS_REV).to_pandas()
@@ -144,24 +147,24 @@ plt.tight_layout(); plt.savefig(f"{RESULTS}/fig_eda.png", bbox_inches="tight"); 
 print("Example document (first 300 chars):\n", ops.text.iloc[0][:300])
 """)
 md(r"""
-**Observation that shapes the evaluation.** The CompanyDocuments files are *template-generated*: the first line of every document
-literally names its type ("Invoice", "Purchase Orders", ...). On clean data, document-type classification is therefore close to trivial,
-and a 100% score would say little about real-world performance. Real incoming mail is scanned (OCR errors), sometimes truncated,
-uses varying layouts, and occasionally contains document types that the system was never trained on. Section A therefore stress-tests every
-model under **header removal + simulated OCR noise** and **unknown document types**, instead of reporting only the clean score.
+**An observation that changed my evaluation plan.** The CompanyDocuments files are *generated from templates*: the first line of every document
+literally names its type ("Invoice", "Purchase Orders", ...). So on clean data, classifying the document type is almost trivial,
+and a 100% score would tell us very little about real-world performance. Real incoming mail is scanned (so it has OCR errors), is sometimes cut off,
+comes in many layouts, and occasionally includes document types the system was never trained on. For that reason, in Section A I stress-test every
+model with **the title line removed + simulated OCR noise** and with **unknown document types**, instead of only reporting the clean score.
 """)
 
 # --------------------------------------------------------------------------- A
 md(r"""
 ## 2. Component A: Document-type classification
 
-**Models compared (from simplest to most complex):**
-1. **Rule baseline**: keyword match on the first 200 characters (what a non-ML system would do).
+**Models I compare (from simplest to most complex):**
+1. **Rule baseline**: keyword match on the first 200 characters (what a system without ML would do).
 2. **TF-IDF (word 1-2 grams) + Logistic Regression**.
-3. **TF-IDF (character 3-5 grams) + Logistic Regression**: character n-grams should tolerate OCR misspellings.
+3. **TF-IDF (character 3-5 grams) + Logistic Regression**: my expectation is that character n-grams tolerate OCR misspellings better.
 4. **MiniLM sentence embeddings + Logistic Regression**: a small pretrained neural encoder (transfer learning).
 
-Split: stratified 70% train / 15% validation (threshold selection) / 15% test, `random_state=42`. Models are trained on **clean** text.
+Split: stratified 70% train / 15% validation (used to choose the threshold) / 15% test, `random_state=42`. In this first experiment the models are trained on **clean** text.
 """)
 code(r"""
 train_df, tmp = train_test_split(ops, test_size=0.30, stratify=ops.label, random_state=SEED)
@@ -280,7 +283,7 @@ lat["train_s"] = pd.Series(train_time); display(lat.round(4))
 """)
 md(r"""
 ### A.2 Does training on noisy data help? (data augmentation)
-A realistic mitigation: add OCR-corrupted, header-less copies of the training documents (noise drawn uniformly from 0-30%).
+An obvious fix to try: add OCR-corrupted copies of the training documents with the title removed (noise level drawn uniformly from 0-30%).
 """)
 code(r"""
 aug_texts, aug_labels = train_df.text.tolist(), train_df.label.tolist()
@@ -304,19 +307,19 @@ display(resA2.pivot_table(index="ocr_noise", columns=["model", "training"], valu
 """)
 md(r"""
 ### A.3 Confidence routing with an unknown-document guard
-In deployment the classifier must *not* decide everything. A document is auto-processed only if its top-class probability is at least a threshold *t*;
-otherwise it goes to a human review queue. Two risks must be controlled at the same time:
+In a real deployment the classifier should *not* decide everything on its own. A document is auto-processed only if its top-class probability is at least a threshold *t*;
+otherwise it goes to a human review queue. Two risks have to be controlled at the same time:
 
-1. **Misclassified known documents** (an invoice filed as a purchase order).
+1. **Misclassified known documents** (e.g. an invoice filed as a purchase order).
 2. **Unknown document types**: a 3-class model always answers with one of its three classes, even for a contract it has never seen.
 
-We simulate unknown types with the first 1,500 characters of the 510 CUAD contracts, split 50/50 into an *unknown-calibration* half and an
-*unknown-test* half. **Threshold rule (chosen on validation data only):** the lowest *t* such that (a) accuracy of auto-processed validation
-documents (hard condition: header removed, 20% OCR noise) is at least 99.5% **and** (b) at most 2% of unknown-calibration documents pass.
-We then report coverage, accuracy and unknown pass-through on the untouched **test** sets, for every model.
+I simulate unknown types with the first 1,500 characters of the 510 CUAD contracts, split 50/50 into an *unknown-calibration* half and an
+*unknown-test* half. **Threshold rule (chosen on validation data only):** the lowest *t* such that (a) the accuracy of auto-processed validation
+documents (hard condition: title removed, 20% OCR noise) is at least 99.5% **and** (b) at most 2% of the unknown-calibration documents get through.
+I then report coverage, accuracy and unknown pass-through on the untouched **test** sets for every model.
 
-> A first version of this notebook used rule (a) alone. Because validation accuracy was already 100%, it selected the lowest threshold (0.34),
-> and **every** contract was auto-processed as a known type. Keeping this finding: the threshold must be calibrated against the risk you care about.
+> My first version of this rule used condition (a) only. Because validation accuracy was already 100%, it picked the lowest threshold (0.34),
+> and **every** contract would have been auto-processed as a known type. I kept this finding in the report because it shows that the threshold has to be calibrated against the risk you actually care about.
 """)
 code(r"""
 HARD_P, TARGET_ACC, MAX_UNKNOWN_PASS = 0.20, 0.995, 0.02
@@ -391,17 +394,17 @@ for _, r in errs.head(2).iterrows():
 md(r"""
 ## 3. Component B: Clause retrieval for contract search and question answering
 
-**Task.** An analyst opens one contract and asks a question in plain English (e.g. *"Which state's law governs this agreement?"*).
-The system must retrieve the passage that answers it; an LLM then answers **only from retrieved passages, with citations**
-(as in our earlier NotebookLM-clone lab). If retrieval misses the passage, the answer cannot be grounded, so retrieval quality bounds the whole QA system.
+**Task.** An analyst opens a contract and asks a question in plain English (e.g. *"Which state's law governs this agreement?"*).
+The system has to retrieve the passage that answers it; an LLM then answers **only from the retrieved passages, with citations**
+(the same idea as in my earlier NotebookLM-clone lab). If retrieval misses the passage, the answer cannot be grounded, so retrieval quality sets the ceiling for the whole QA system.
 
-**Ground truth (no manual labelling, no keyword heuristics).** CUAD lawyers marked the exact character spans for each clause type.
-A chunk is *relevant* if it overlaps a gold span. We use 16 clause types and only (contract, clause) pairs where the clause exists.
+**Ground truth (no manual labelling, no keyword tricks).** The CUAD lawyers marked the exact character spans for each clause type.
+I count a chunk as *relevant* if it overlaps a gold span. I use 16 clause types and only the (contract, clause) pairs where the clause actually exists.
 
-**Methods.** BM25 (lexical) / Dense (MiniLM, cosine) / **Hybrid** (BM25 + Dense, Reciprocal Rank Fusion, k=60; the method from our NotebookLM clone)
+**Methods.** BM25 (keyword) / Dense (MiniLM, cosine similarity) / **Hybrid** (BM25 + Dense combined with Reciprocal Rank Fusion, k=60; the method from my NotebookLM clone)
 / **Hybrid + cross-encoder rerank** of the top 20.
 
-**Metrics.** Recall@k = share of questions with at least one relevant chunk in the top k; MRR@10; per-query latency. 95% CIs by bootstrap over questions (2,000 resamples).
+**Metrics.** Recall@k = share of questions with at least one relevant chunk in the top k; MRR@10; latency per query. 95% confidence intervals by bootstrapping over questions (2,000 resamples).
 """)
 code(r"""
 QUERIES = {
@@ -552,10 +555,10 @@ for _, r in best.sample(min(3, len(best)), random_state=SEED).iterrows():
 md(r"""
 ## 4. Component C1: Auditing LLM field extraction (no API key needed)
 
-CompanyDocuments ships with JSON fields extracted from every document by **Phi-3-mini** (a small LLM). Before an organization trusts such output it
-must measure it. The **file name** of each document contains its true Order ID (e.g. `invoice_10873.pdf`), which gives a gold label for one field.
-We compare (a) the Phi-3 output and (b) a 3-line deterministic regex extractor, and check how often the LLM output is even valid JSON.
-This is the evidence behind the architecture's choice of *template rules first, LLM second, schema validation always*.
+CompanyDocuments comes with JSON fields extracted from every document by **Phi-3-mini** (a small LLM). Before a company trusts output like this,
+it should measure it. The **file name** of each document contains its true Order ID (e.g. `invoice_10873.pdf`), which gives me a gold label for one field.
+I compare (a) the Phi-3 output with (b) a 3-line regex extractor, and also check how often the LLM output is valid JSON at all.
+This is the evidence behind the design choice in my architecture: *template rules first, LLM second, validation always*.
 """)
 code(r"""
 def parse_llm_json(s):
@@ -599,10 +602,10 @@ display(bad[bad.llm_valid_json][["file_name", "gold_id", "llm_id"]].head(6))
 """)
 md(r"""
 ### C1.2 Harder fields on invoices: order date, total, and every line item
-For invoices the template makes the true values recoverable from the text itself (gold parsed deterministically): `Order Date`, `TotalPrice`
-and the **line-item table** (product ID, quantity, unit price; 4 lines per product). An extraction is *line-item correct* only if the LLM returns
-exactly the same list of (ID, quantity, unit price) tuples. We then test the validation rule proposed in the architecture:
-*the sum of quantity x unit price over the extracted line items must equal the extracted total*. Note that the gold tables always satisfy this rule
+For invoices, the template makes the true values recoverable from the text itself (I parse the gold values with simple rules): `Order Date`, `TotalPrice`
+and the **line-item table** (product ID, quantity, unit price; 4 lines per product). I count an extraction as *line-item correct* only if the LLM returns
+exactly the same list of (ID, quantity, unit price) tuples. Then I test the validation rule from my architecture:
+*the sum of quantity x unit price over the extracted line items must equal the extracted total*. The gold tables always satisfy this rule
 (checked below), so every rule violation is a real extraction error.
 """)
 code(r"""
@@ -690,14 +693,14 @@ for _, r in ex.iterrows():
 md(r"""
 ## 5. Component C2 (optional): Retrieval-augmented LLM extraction from contracts
 
-For three contract fields (**Governing Law, Agreement Date, Parties**) the pipeline retrieves the top-5 chunks with Hybrid+Rerank (Component B)
-and asks an LLM (Groq, `openai/gpt-oss-20b`) to return JSON `{"value": ..., "evidence": "<verbatim quote>"}`, or `null` if the passages do not contain the answer.
+For three contract fields (**Governing Law, Agreement Date, Parties**) I retrieve the top-5 chunks with Hybrid+Rerank (Component B)
+and ask an LLM (Groq, `openai/gpt-oss-20b`) to return JSON `{"value": ..., "evidence": "<verbatim quote>"}`, or `null` if the passages do not contain the answer.
 
 * **Field accuracy**: SQuAD-style token-F1 between `value` and the best-matching CUAD gold answer.
-* **Groundedness**: the `evidence` quote must appear (after whitespace normalisation) in the retrieved passages, so the claim is checkable by a human.
-* **Operational**: tokens per document (from the API `usage` field) and latency.
+* **Groundedness**: the `evidence` quote must appear (ignoring whitespace differences) in the retrieved passages, so a person can check the claim.
+* **Operational**: tokens per field (from the API `usage` field) and latency.
 
-Runs only if `GROQ_API_KEY` is available (Colab Secrets or a local git-ignored `.env`). Otherwise skipped; the report labels these results accordingly.
+This section runs only if `GROQ_API_KEY` is available (Colab Secrets or a local, git-ignored `.env` file); otherwise it is skipped.
 """)
 code(r"""
 def get_groq_key():
@@ -745,17 +748,23 @@ if RUN_C2:
             ctx = "\n\n".join(f"[{n+1}] {d['chunks'][i]['text']}" for n, i in enumerate(top))
             golds = [a["text"] for a in d["answers"].get(field, [])]
             t0 = time.perf_counter()
-            for attempt in range(4):
+            r = None
+            for attempt in range(8):
                 try:
                     r = client.chat.completions.create(model=LLM_MODEL, temperature=0, response_format={"type": "json_object"},
                                                        messages=[{"role": "user", "content": PROMPT.format(field=field, question=QUERIES[field], ctx=ctx)}])
                     break
                 except Exception as e:
-                    if attempt == 3: raise
-                    time.sleep(5 * (attempt + 1))         # back-off for free-tier rate limits
+                    print(f"  retry {attempt + 1} ({type(e).__name__})")
+                    time.sleep(min(60, 8 * (attempt + 1)))  # back off for free-tier rate limits
             ms = (time.perf_counter() - t0) * 1000
+            if r is None:                                  # give up on this one call, but keep the run going
+                out.append({"doc": d["title"][:60], "field": field, "gold": golds[0] if golds else None, "pred": None, "f1": 0.0,
+                            "abstained": True, "gold_exists": bool(golds), "grounded": False, "tokens": 0, "ms": ms})
+                continue
             js = parse_llm_json(r.choices[0].message.content) or {}
             val, ev = js.get("value"), js.get("evidence")
+            if isinstance(val, (list, dict)): val = "; ".join(map(str, val.values() if isinstance(val, dict) else val))
             out.append({"doc": d["title"][:60], "field": field, "gold": golds[0] if golds else None, "pred": val,
                         "f1": (max(token_f1(val, g) for g in golds) if golds and val else float(not golds and not val)),
                         "abstained": val is None, "gold_exists": bool(golds),
@@ -768,10 +777,62 @@ if RUN_C2:
     save_json(tblC2.reset_index().to_dict("records"), "C2_summary.json")
 """)
 
+code(r"""
+# C2 error analysis: is token-F1 the right metric here?
+# CUAD's gold "answer" for Governing Law is the whole clause sentence, so a correct short answer ("State of Kansas")
+# gets a low token-F1. Dates are written in many formats ("Dec. 8, 2005" vs "December 8, 2005").
+# So I also score each field in a way that matches what a user actually needs:
+#   Governing Law : correct if every word of the answer appears in the lawyer-marked clause
+#   Agreement Date: correct if both parse to the same calendar date; if the contract only has a blank template date
+#                   (e.g. "[*], 2019" or "this ___ day of ___"), abstaining counts as correct
+# Parties has several gold spans per contract, so it keeps token-F1.
+import os, re, datetime as dt
+import pandas as pd
+from dateutil import parser as dparser
+
+if os.path.exists("results/C2_llm_extraction.csv"):
+    c2r = pd.read_csv("results/C2_llm_extraction.csv")
+    _tok = lambda s: [t for t in re.sub(r"[^a-z0-9 ]", " ", str(s).lower()).split() if t not in {"a", "an", "the", "and", "of"}]
+
+    def to_date(s):
+        # parse a date string; None if it is missing, a blank template, or has no day/month
+        if not isinstance(s, str) or not re.search(r"\d", s): return None
+        s = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", s).replace("day of", "")
+        try:
+            a = dparser.parse(s, fuzzy=True, default=dt.datetime(1900, 1, 1))
+            b = dparser.parse(s, fuzzy=True, default=dt.datetime(1901, 2, 2))
+        except (ValueError, OverflowError):
+            return None
+        return a.date() if a == b else None          # different results -> some part (day/month/year) was missing
+
+    def field_correct(r):
+        pred = r.pred if isinstance(r.pred, str) and r.pred.strip() else None
+        if r.field == "Governing Law":
+            if not r.gold_exists: return pred is None
+            return pred is not None and len(_tok(pred)) > 0 and set(_tok(pred)) <= set(_tok(r.gold))
+        if r.field == "Agreement Date":
+            g = to_date(r.gold) if r.gold_exists else None
+            if g is None: return pred is None or to_date(pred) is None
+            return to_date(pred) == g
+        return None
+
+    c2r["field_correct"] = c2r.apply(field_correct, axis=1)
+    sub = c2r[c2r.field != "Parties"].copy(); sub["field_correct"] = sub.field_correct.astype(float)
+    tblC2b = sub.groupby("field").agg(n=("f1", "size"), token_F1=("f1", "mean"),
+                                                                field_accuracy=("field_correct", "mean"))
+    print(tblC2b.round(3).to_string())
+    print("\nRemaining Agreement Date errors (real mistakes, not formatting):")
+    bad = c2r[(c2r.field == "Agreement Date") & (c2r.field_correct == False)]
+    print(bad[["gold", "pred"]].to_string())
+    pd.Series({f: float(v) for f, v in tblC2b.field_accuracy.items()}).to_json("results/C2_field_accuracy.json")
+else:
+    print("C2 was skipped (no API key), so there is nothing to analyse here.")
+""")
+
 # --------------------------------------------------------------------------- summary
 md(r"""
 ## 6. Evaluation summary (measured results only)
-Every number below is computed in this notebook. Anything not in this table is a *proposed* evaluation (see the report).
+Every number below is computed in this notebook. Anything that is not in this table is a *proposed* evaluation (see the report).
 """)
 code(r"""
 def a(model, drop, p, train="clean"):

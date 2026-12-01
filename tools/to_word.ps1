@@ -14,14 +14,17 @@ try {
     # Page numbers in footer
     $footer = $doc.Sections.Item(1).Footers.Item(1)
     [void]$footer.PageNumbers.Add(1, $true)
+    # Whole document (body, tables, footer): Arial, black text
+    $doc.Content.Font.Name = "Arial"; $doc.Content.Font.Color = 0
+    $footer.Range.Font.Name = "Arial"; $footer.Range.Font.Color = 0
     $doc.SaveAs2($Docx, 16)
     $doc.SaveAs2($Pdf, 17)
     $pages = $doc.ComputeStatistics(2)
-    # page on which "References" heading starts
+    # page on which the appendices start (main body must end by page 7)
     $rng = $doc.Content
     $f = $rng.Find
-    $null = $f.Execute("References")
-    $refPage = $rng.Information(3)
-    Write-Output "pages=$pages referencesStartOnPage=$refPage"
+    $null = $f.Execute("Appendix A.")
+    $appPage = $rng.Information(3)
+    Write-Output "pages=$pages appendixStartsOnPage=$appPage"
     $doc.Close($false)
 } finally { $word.Quit() }
