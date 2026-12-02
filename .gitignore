@@ -13,5 +13,6 @@ __pycache__/
 hf_cache/
 data/raw/
 *.log
-# Office lock files
+# Office lock / temp files
 ~$*
+~WRL*.tmp
